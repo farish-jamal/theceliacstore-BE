@@ -8,7 +8,10 @@ const {
   getFailedEmails,
   sendTestEmail,
 } = require("../../controllers/email");
-const { adminOrSubAdminOrSuperAdmin } = require("../../middleware/auth/adminMiddleware");
+const { adminOrSuperAdmin } = require("../../middleware/auth/adminMiddleware");
+
+// Every email route is staff-only (was open to anyone, 30 Nov 2026).
+router.use(adminOrSuperAdmin);
 
 
 // Send custom email manually
