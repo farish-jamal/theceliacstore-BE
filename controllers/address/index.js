@@ -5,7 +5,8 @@ const { asyncHandler } = require("../../common/asyncHandler.js");
   const Address = require("../../models/addressModel.js");
 
 const getAllAddresses = asyncHandler(async (req, res) => {
-  const addresses = await AddressServices.getAllAddresses();
+  // Only the logged-in customer's own addresses (was every customer's, 30 Nov 2026).
+  const addresses = await Address.find({ user: req.user._id });
   res.json(
     new ApiResponse(200, addresses, "Addresses fetched successfully", true)
   );
@@ -18,7 +19,7 @@ const getAddressById = asyncHandler(async (req, res) => {
     return res.json(new ApiResponse(400, null, "Invalid address ID", false));
   }
 
-  const address = await AddressServices.getAddressById(id);
+  const address = await Address.findOne({ _id: id, user: req.user._id });
   if (!address) {
     return res.json(new ApiResponse(404, null, "Address not found", false));
   }
@@ -32,7 +33,8 @@ const getAddressByUserId = asyncHandler(async (req, res) => {
     return res.json(new ApiResponse(400, null, "Invalid user ID", false));
   }
 
-  const addresses = await AddressServices.getAddressesByUserId(id);
+  // Always the logged-in customer's own list; the id in the URL is no longer trusted.
+  const addresses = await AddressServices.getAddressesByUserId(req.user._id);
 
   if (!addresses || addresses.length === 0) {
     return res.json(
@@ -126,7 +128,7 @@ const deleteAddress = asyncHandler(async (req, res) => {
     return res.json(new ApiResponse(400, null, "Invalid address ID", false));
   }
 
-  const address = await AddressServices.deleteAddress(id);
+  const address = await Address.findOneAndDelete({ _id: id, user: req.user._id });
   if (!address) {
     return res.json(new ApiResponse(404, null, "Address not found", false));
   }

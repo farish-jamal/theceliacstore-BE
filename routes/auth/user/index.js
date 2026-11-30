@@ -10,20 +10,22 @@ const {
   googleLogin,
   // logoutUser,
 } = require("../../../controllers/auth/user/index");
-const { superAdmin } = require("../../../middleware/auth/adminMiddleware");
+const { superAdmin, adminOrSuperAdmin } = require("../../../middleware/auth/adminMiddleware");
+const { requireStringFields } = require("../../../middleware/requireStringFields");
 const router = express.Router();
 
 router.get("/", superAdmin, getAllUsers);
-router.post("/register", registerUser);
-router.post("/login", loginUser);
-router.post("/google", googleLogin); // Google OAuth login
-router.post("/forgot-password", forgotPassword);
-router.get("/:id", getUserById);
-router.patch("/:id", updateUser);
+router.post("/register", requireStringFields(["name", "email", "phone", "password"]), registerUser);
+router.post("/login", requireStringFields(["email", "password"]), loginUser);
+router.post("/google", requireStringFields(["credential", "token", "idToken"]), googleLogin); // Google OAuth login
+router.post("/forgot-password", requireStringFields(["email"]), forgotPassword);
+// Customer records are staff-only (were open to anyone, 30 Nov 2026).
+router.get("/:id", adminOrSuperAdmin, getUserById);
+router.patch("/:id", adminOrSuperAdmin, updateUser);
 
 // router.post("/logout", logoutUser);
 
 // DEVELOPMENT API's
-router.delete("/:id", deleteUser);
+router.delete("/:id", adminOrSuperAdmin, deleteUser);
 
 module.exports = router;

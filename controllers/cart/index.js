@@ -162,9 +162,8 @@ const addToCart = asyncHandler(async (req, res) => {
 });
 
 const deleteCartItem = asyncHandler(async (req, res) => {
-  const { id: user_id } = req.params;
-
-  await CartService.deleteCart(user_id);
+  // Only the logged-in customer's own cart; the id in the URL is no longer trusted (30 Nov 2026).
+  await CartService.deleteCart(req.user._id);
   res.json(new ApiResponse(200, null, "Cart deleted successfully", true));
 });
 

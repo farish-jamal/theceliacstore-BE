@@ -1071,7 +1071,8 @@ const getOrderByIdFormUser = asyncHandler(async (req, res) => {
       .status(400)
       .json(new ApiResponse(400, null, "Invalid order ID", false));
   }
-  const order = await Order.findById(id);
+  // Only the customer's own order (was any order by id, 30 Nov 2026).
+  const order = await Order.findOne({ _id: id, user: req.user._id });
   if (!order) {
     return res
       .status(404)

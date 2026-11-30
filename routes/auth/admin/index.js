@@ -14,11 +14,12 @@ const {
   superAdmin,
 } = require("../../../middleware/auth/adminMiddleware");
 
+const { requireStringFields } = require("../../../middleware/requireStringFields");
 const router = express.Router();
 
 router.get("/", superAdmin, getAllAdmins);
 router.post("/register", superAdmin, registerAdmin);
-router.post("/login", loginAdmin);
+router.post("/login", requireStringFields(["email", "password"]), loginAdmin);
 router.get("/sub-admin", admin, getAllSubAdmins);
 router.post("/sub-admin", admin, registerSubAdmin);
 router.get("/:id", superAdmin, getSingleAdmin);
