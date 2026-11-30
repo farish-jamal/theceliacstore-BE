@@ -60,7 +60,7 @@ const registerAdmin = asyncHandler(async (req, res) => {
     role,
   });
 
-  const accessToken = generateAccessToken(admin._id);
+  const accessToken = generateAccessToken(admin._id, "staff");
   //   const refreshToken = generateRefreshToken(admin._id);
 
   const data = {
@@ -84,7 +84,7 @@ const loginAdmin = asyncHandler(async (req, res) => {
       .json(new ApiResponse(401, null, "Invalid credentials", false));
   }
 
-  const accessToken = generateAccessToken(admin._id);
+  const accessToken = generateAccessToken(admin._id, "staff");
   //   const refreshToken = generateRefreshToken(admin._id);
   //   sendRefreshToken(res, refreshToken);
 
@@ -181,7 +181,7 @@ const registerSubAdmin = asyncHandler(async (req, res) => {
     created_by: adminId,
   });
 
-  const accessToken = generateAccessToken(subAdmin._id);
+  const accessToken = generateAccessToken(subAdmin._id, "staff");
 
   const data = {
     id: subAdmin.id,
