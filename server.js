@@ -44,6 +44,10 @@ app.use(cors({
 }));
 app.use(morgan("dev"));
 
+// Cache public catalogue reads in memory (free-tier database; see middleware/catalogueCache.js)
+const { catalogueCache } = require("./middleware/catalogueCache.js");
+app.use(catalogueCache);
+
 // Serve static files from public directory
 app.use('/public', express.static(path.join(__dirname, 'public')));
 
