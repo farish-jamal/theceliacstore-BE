@@ -17,14 +17,14 @@ const {
 const router = express.Router();
 
 router.get("/", superAdmin, getAllAdmins);
-router.post("/register", registerAdmin);
+router.post("/register", superAdmin, registerAdmin);
 router.post("/login", loginAdmin);
 router.get("/sub-admin", admin, getAllSubAdmins);
 router.post("/sub-admin", admin, registerSubAdmin);
 router.get("/:id", superAdmin, getSingleAdmin);
 
-// DEVELOPMENT API's
-router.patch("/edit/:id", updateAdmin);
-router.delete("/delete/:id", deleteAdmin);
+// Locked to super admins (30 Nov 2026): these were open to anyone on the internet.
+router.patch("/edit/:id", superAdmin, updateAdmin);
+router.delete("/delete/:id", superAdmin, deleteAdmin);
 
 module.exports = router;
