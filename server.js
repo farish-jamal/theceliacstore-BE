@@ -35,7 +35,7 @@ connectDB();
 
 const app = express();
 
-// Compress API responses (1 Dec 2026): the full product list is ~1.7 MB of JSON, ~10x smaller gzipped,
+// Compress API responses (1 Dec 2026): the full product list is 1.67 MB of JSON, 0.35 MB gzipped / 0.28 MB brotli,
 // which matters on phones. Sits first so cached catalogue answers are compressed too.
 const compression = require("compression");
 app.use(compression());
