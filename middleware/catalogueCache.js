@@ -24,11 +24,18 @@ const MAX_BYTES = 100 * 1024 * 1024; // the server has 512 MB; the full list is 
 const BROWSER_MAX_AGE_S = 60;
 const REFRESH_TIMEOUT_MS = 120 * 1000;
 
-// Lists the server reads for itself on start-up: the homepage's first page and its "Load more".
+const WARM_RETRIES = 3;
+const WARM_RETRY_MS = 15 * 1000;
+const REWARM_AFTER_CLEAR_MS = 5 * 1000; // a bulk edit is many writes; re-read once they settle
+
+// Lists the server keeps warm: exact URLs the storefront sends (captured from the live
+// homepage, 1 Dec 2026). The cache key is the exact URL, so these must match byte for byte.
 const WARM_URLS = [
-  "/api/product?page=1&per_page=1000",
-  "/api/product?page=1&per_page=12",
+  "/api/product?page=1&per_page=1000&sort_by=created_at", // homepage "Load more" (~21 s cold)
+  "/api/product?page=1&per_page=12&sort_by=created_at", // homepage first page
+  "/api/product?page=1&per_page=52&sort_by=created_at", // shop page first page
   "/api/category",
+  "/api/brand",
 ];
 
 const OBJECT_ID = "[0-9a-fA-F]{24}";
@@ -54,6 +61,7 @@ let bytes = 0;
 let generation = 0; // bumped on every clear; a read that started before a clear must not be saved
 const refreshing = new Set();
 let selfPort = null;
+let rewarmTimer = null;
 const stats = { hits: 0, stale: 0, misses: 0, clears: 0, refreshes: 0, refreshFailures: 0 };
 
 function drop(key) {
@@ -70,38 +78,62 @@ function put(key, status, body) {
   while (store.size > MAX_ENTRIES || bytes > MAX_BYTES) drop(store.keys().next().value);
 }
 
+function warmAll() {
+  WARM_URLS.forEach((k) => refresh(k));
+}
+
 function clearAll() {
   store.clear();
   bytes = 0;
   generation++;
   stats.clears++;
+  // Re-read the homepage lists after an admin edit, so the next visitor doesn't wait.
+  if (selfPort) {
+    clearTimeout(rewarmTimer);
+    rewarmTimer = setTimeout(warmAll, REWARM_AFTER_CLEAR_MS);
+    rewarmTimer.unref();
+  }
 }
 
 // Re-read one URL through the app itself, so it goes through the real handler and filters.
-function refresh(key) {
+// Afterwards: if the cache was cleared while the read was running (its answer was thrown
+// away), read again; if a warm URL failed to save (e.g. the database wasn't connected yet
+// at start-up), retry a few times.
+function refresh(key, attempt = 1) {
   if (!selfPort || refreshing.has(key)) return;
   refreshing.add(key);
   stats.refreshes++;
-  const done = () => refreshing.delete(key);
+  const startedGen = generation;
+  const startedAt = Date.now();
+  let finished = false;
+  const done = () => {
+    if (finished) return;
+    finished = true;
+    refreshing.delete(key);
+    if (generation !== startedGen) return refresh(key);
+    const saved = store.get(key);
+    if (saved && saved.stored >= startedAt) return;
+    stats.refreshFailures++;
+    if (WARM_URLS.includes(key) && attempt < WARM_RETRIES) {
+      setTimeout(() => refresh(key, attempt + 1), WARM_RETRY_MS).unref();
+    }
+  };
   const req = http.get(
     { host: "127.0.0.1", port: selfPort, path: key, headers: { [REFRESH_HEADER]: REFRESH_TOKEN } },
     (res) => {
-      if (res.statusCode !== 200) stats.refreshFailures++;
       res.resume();
       res.on("end", done);
       res.on("error", done);
+      res.on("close", done);
     }
   );
   req.setTimeout(REFRESH_TIMEOUT_MS, () => req.destroy());
-  req.on("error", () => {
-    stats.refreshFailures++;
-    done();
-  });
+  req.on("error", done);
 }
 
 function warmCatalogueCache(port) {
   selfPort = port;
-  WARM_URLS.forEach(refresh);
+  warmAll();
 }
 
 function catalogueCache(req, res, next) {
@@ -161,6 +193,6 @@ module.exports = {
   warmCatalogueCache,
   clearCatalogueCache: clearAll,
   catalogueCacheStats: () => ({ ...stats, size: store.size, bytes, refreshing: refreshing.size }),
-  // for tests: pretend every saved entry is `ms` older
-  _ageForTests: (ms) => store.forEach((e) => (e.stored -= ms)),
+  // for tests only
+  _test: { age: (ms) => store.forEach((e) => (e.stored -= ms)), has: (key) => store.has(key), WARM_URLS },
 };
